@@ -17,7 +17,7 @@ k8storage-latebinding          csi.vsphere.vmware.com   Delete          WaitForF
 kubectl config use-context namespace2000
 kubectl apply -f ./lab-pvc-sup-cluster.yaml
 ```
-### Here is the yaml
+### Here is the yaml (lab-pvc-sup-cluster.yaml)
 
 ```
 apiVersion: v1
@@ -37,29 +37,69 @@ spec:
     - ReadWriteOnce
 ```
 
-
-
-
-
-
-
-
+## In the VKS / guest cluster
 
 ```
- 2307  k get pvc
- 2308  ls -ltra
- 2309  cat lab-pvc-sup-cluster.yaml
- 2310  ls -ltra
- 2311  vi lab-pv-cluster.yaml
- 2312  vi lab-pvc-cluster.yaml
- 2313  vi busybox.yaml
- 2314  k get pvc
- 2315  k get clusters
- 2316  k config use-context k8-cl-stor-ns20000-01
- 2317  k get nodes
- 2318  ls -ltra
- 2319  k apply -f ./lab-pv-cluster.yaml
- 2320  k apply -f ./lab-pvc-cluster.yaml
+kubectl config use-context k8-cl-stor-ns20000-01
+kubectl get nodes
+kubectl apply -f ./lab-pv-cluster.yaml
+kubectl apply -f ./lab-pvc-cluster.yaml
+```
+
+### Here is the yaml (lab-pv-cluster.yaml)
+
+```
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: static-vks-block-pv3
+  annotations:
+    pv.kubernetes.io/provisioned-by: csi.vsphere.vmware.com
+spec:
+  storageClassName: k8storage
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Delete
+  claimRef:
+    namespace: default
+    name: static-vks-block-pvc3
+  csi:
+    driver: "csi.vsphere.vmware.com"
+    volumeAttributes:
+      type: "vSphere CNS Block Volume"
+    volumeHandle: "volume-claim-abc"
+      #  nodeAffinity:
+    #    required:
+    #      nodeSelectorTerms:
+    #        - matchExpressions:
+    #            - key: node.cluster.x-k8s.io/esxi-host
+    #              operator: In
+    #              values:
+    #                - vcf-esx1.lab.local
+```
+
+### Here is the yaml (lab-pvc-cluster.yaml)
+
+```
+apiVersion: v1
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: static-vks-block-pvc3
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: k8storage
+  volumeName: static-vks-block-pv3
+```
+
+
+
  2321  k apply -f ./busybox.yaml
  2322  k get pods
  2323  k describe pod block-pod
