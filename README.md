@@ -11,7 +11,7 @@ k8storage (default)            csi.vsphere.vmware.com   Delete          Immediat
 k8storage-latebinding          csi.vsphere.vmware.com   Delete          WaitForFirstConsumer   true                   4d23h
 ```
 
-## Create either in VCF-A or in the supervisor cluster a PVC
+## Create either in VCF-A or in the supervisor cluster a PVC (Volume) 
 
 ```
 kubectl config use-context namespace2000
