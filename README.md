@@ -98,17 +98,108 @@ spec:
   volumeName: static-vks-block-pv3
 ```
 
+## Looking at the pv and pvc
+
+```
+kubectl get pv,pvc
+NAME                                    CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS        CLAIM                           STORAGECLASS       VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/static-vks-block-pv3   1Gi        RWO            Delete           Bound         default/static-vks-block-pvc3   k8storage          <unset>                          24m
+
+NAME                                          STATUS   VOLUME                 CAPACITY   ACCESS MODES   STORAGECLASS       VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/static-vks-block-pvc3   Bound    static-vks-block-pv3   1Gi        RWO            k8storage          <unset>                 24m
+```
+
+## Deploying the simple application
+
+```
+kubectl apply -f ./http-echo-with-mountpoint.yaml
+```
+
+### Here is the yaml (http-echo-with-mountpoint.yaml)
+
+```
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    name: http-echo
+  name: http-echo
+spec:
+  ports:
+    - port: 80
+  selector:
+    app: http-echo
+  type: LoadBalancer
+
+---
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-with-mount-point
+spec:
+  containers:
+  - name: pod-with-mount-point
+    image: "gcr.io/boreal-rain-256712/http-echo"
+    volumeMounts:
+    - name: b-vol
+      mountPath: "/demo"
+    command: [ "sleep", "1000000" ]
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      runAsNonRoot: true
+      runAsUser: 1000
+      seccompProfile:
+        type: "RuntimeDefault"
+  volumes:
+    - name: b-vol
+      persistentVolumeClaim:
+        claimName: static-vks-block-pvc3
+```
 
 
- 2321  k apply -f ./busybox.yaml
- 2322  k get pods
- 2323  k describe pod block-pod
- 2324  cat http-echo.yaml
- 2325  ls -ltra
- 2326  vi busybox.yaml
- 2327  k apply -f ./busybox.yaml
- 2328  k describe pod block-pod
- 2329  k get pods
- 2330  kubectl get pvc,pv,pod
- 2331  kubectl exec -it block-pod -- "/bin/sh"
- 2332  history
+## Looking at pv, pvc and pod
+
+```
+kubectl get pvc,pv,pod
+```
+```
+NAME                                    CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS        CLAIM                           STORAGECLASS       VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/static-vks-block-pv3   1Gi        RWO            Delete           Bound         default/static-vks-block-pvc3   k8storage          <unset>                          42m
+
+NAME                                          STATUS   VOLUME                 CAPACITY   ACCESS MODES   STORAGECLASS       VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/static-vks-block-pvc3   Bound    static-vks-block-pv3   1Gi        RWO            k8storage          <unset>                 42m
+
+NAME                       READY   STATUS    RESTARTS   AGE
+pod/pod-with-mount-point   1/1     Running   0          6m38s
+```
+
+## Looking into the pod to make sure our demo mount point is there
+
+```
+kubectl exec -it pod-with-mount-point -- "/bin/sh"
+```
+```
+/app $ df -h
+Filesystem                Size      Used Available Use% Mounted on
+overlay                  19.3G      5.9G     13.4G  30% /
+tmpfs                    64.0M         0     64.0M   0% /dev
+/dev/sdb                973.4M     24.0K    906.2M   0% /demo            # <------------------Here it is
+/dev/sda3                19.3G      5.9G     13.4G  30% /etc/hosts
+/dev/sda3                19.3G      5.9G     13.4G  30% /dev/termination-log
+/dev/sda3                19.3G      5.9G     13.4G  30% /etc/hostname
+/dev/sda3                19.3G      5.9G     13.4G  30% /etc/resolv.conf
+shm                      64.0M         0     64.0M   0% /dev/shm
+tmpfs                     2.8G     12.0K      2.8G   0% /run/secrets/kubernetes.io/serviceaccount
+tmpfs                     1.9G         0      1.9G   0% /proc/acpi
+tmpfs                    64.0M         0     64.0M   0% /proc/interrupts
+tmpfs                    64.0M         0     64.0M   0% /proc/kcore
+tmpfs                    64.0M         0     64.0M   0% /proc/keys
+tmpfs                    64.0M         0     64.0M   0% /proc/latency_stats
+tmpfs                    64.0M         0     64.0M   0% /proc/timer_list
+tmpfs                     1.9G         0      1.9G   0% /proc/scsi
+tmpfs                     1.9G         0      1.9G   0% /sys/firmware
+
+```
